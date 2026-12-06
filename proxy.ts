@@ -1,9 +1,9 @@
-// middleware.ts - 🛡️ GUARDA DE SEGURANÇA DO DASHBOARD!
+// proxy.ts - 🛡️ GUARDA DE SEGURANÇA DO DASHBOARD!
 // Roda EM TODA requisição. Bloqueia quem não está logado!
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   // 1. Cria o cliente do Supabase para ler os cookies de sessão
