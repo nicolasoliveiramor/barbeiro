@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { StatusAgendamento } from '@/lib/barbearia'
+import type { StatusAgendamento } from '@/lib/utils-barbearia'
 
 const config: Record<StatusAgendamento, { label: string; className: string }> = {
   confirmado: {

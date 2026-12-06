@@ -1,8 +1,13 @@
 import { Clock } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { servicos, formatarBRL } from '@/lib/barbearia'
+import { formatarBRL } from '@/lib/utils-barbearia'
+import type { Servico } from '@/lib/utils-barbearia'
 
-export function ServicesSection() {
+interface ServicoSectionProps {
+  servicos: Servico[]
+}
+
+export function ServicesSection({ servicos }: ServicoSectionProps) {
   return (
     <section id="servicos" className="border-t border-border/60 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">

@@ -1,10 +1,10 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { Search } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { useState } from "react";
+import { Search } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Table,
   TableBody,
@@ -12,26 +12,26 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { type Cliente, servicoPorId, formatarBRL } from '@/lib/barbearia'
+} from "@/components/ui/table";
+import { type Cliente, formatarBRL } from "@/lib/utils-barbearia";
 
 function iniciais(nome: string) {
   return nome
-    .split(' ')
+    .split(" ")
     .slice(0, 2)
     .map((p) => p[0])
-    .join('')
-    .toUpperCase()
+    .join("")
+    .toUpperCase();
 }
 
 export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
-  const [busca, setBusca] = useState('')
+  const [busca, setBusca] = useState("");
 
   const filtrados = clientes.filter((c) => {
-    const termo = busca.toLowerCase().trim()
-    if (!termo) return true
-    return c.nome.toLowerCase().includes(termo) || c.telefone.includes(termo)
-  })
+    const termo = busca.toLowerCase().trim();
+    if (!termo) return true;
+    return c.nome.toLowerCase().includes(termo) || c.telefone.includes(termo);
+  });
 
   return (
     <Card className="border-border/60 bg-card p-0">
@@ -53,7 +53,9 @@ export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
           <TableRow className="hover:bg-transparent">
             <TableHead>Cliente</TableHead>
             <TableHead className="hidden sm:table-cell">Telefone</TableHead>
-            <TableHead className="hidden md:table-cell">Último serviço</TableHead>
+            <TableHead className="hidden md:table-cell">
+              Último serviço
+            </TableHead>
             <TableHead className="text-center">Visitas</TableHead>
             <TableHead className="text-right">Total gasto</TableHead>
           </TableRow>
@@ -71,12 +73,17 @@ export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{c.nome}</p>
                     {c.observacao ? (
-                      <p className="truncate text-xs text-muted-foreground">{c.observacao}</p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">
-                        Cliente desde {new Date(c.desde + 'T00:00:00').getFullYear()}
+                      <p className="truncate text-xs text-muted-foreground">
+                        {" "}
+                        {c.observacao}{" "}
                       </p>
-                    )}
+                    ) : c.criadoEm ? (
+                      <p className="text-xs text-muted-foreground">
+                        {" "}
+                        Cliente desde{" "}
+                        {new Date(c.criadoEm + "T00:00:00").getFullYear()}{" "}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </TableCell>
@@ -84,7 +91,7 @@ export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
                 {c.telefone}
               </TableCell>
               <TableCell className="hidden text-muted-foreground md:table-cell">
-                {servicoPorId(c.ultimoServicoId)?.nome}
+                {c.ultimoServico ?? "—"}
               </TableCell>
               <TableCell className="text-center">{c.totalVisitas}</TableCell>
               <TableCell className="text-right font-medium">
@@ -94,7 +101,10 @@ export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
           ))}
           {filtrados.length === 0 && (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+              <TableCell
+                colSpan={5}
+                className="py-10 text-center text-muted-foreground"
+              >
                 Nenhum cliente encontrado para “{busca}”.
               </TableCell>
             </TableRow>
@@ -102,5 +112,5 @@ export function ClientesTable({ clientes }: { clientes: Cliente[] }) {
         </TableBody>
       </Table>
     </Card>
-  )
+  );
 }

@@ -1,7 +1,7 @@
-import { Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { StatCard } from '@/components/dashboard/stat-card'
+import { Wallet, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { StatCard } from "@/components/dashboard/stat-card";
 import {
   Table,
   TableBody,
@@ -9,32 +9,51 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table'
-import { transacoes, resumoFinanceiro, formatarBRL } from '@/lib/barbearia'
+} from "@/components/ui/table";
+import { getTransacoes, getClientes } from "@/lib/barbearia";
+import { resumoFinanceiro, formatarBRL } from "@/lib/utils-barbearia";
 
 const formaLabel: Record<string, string> = {
-  pix: 'Pix',
-  cartao: 'Cartão',
-  dinheiro: 'Dinheiro',
-}
+  pix: "Pix",
+  cartao: "Cartão",
+  dinheiro: "Dinheiro",
+};
 
-export default function FinanceiroPage() {
-  const { receita, despesa, lucro } = resumoFinanceiro()
+export default async function FinanceiroPage() {
+  const [transacoes, clientes] = await Promise.all([
+    getTransacoes(),
+    getClientes(),
+  ]);
 
-  const receitas = transacoes.filter((t) => t.tipo === 'receita')
-  const porForma = ['pix', 'cartao', 'dinheiro'].map((forma) => {
+  const { receita, despesa, lucro } = resumoFinanceiro(transacoes);
+
+  const receitas = transacoes.filter((t) => t.tipo === "receita");
+  const porForma = ["pix", "cartao", "dinheiro"].map((forma) => {
     const total = receitas
       .filter((t) => t.formaPagamento === forma)
-      .reduce((s, t) => s + t.valor, 0)
-    return { forma, total, pct: receita > 0 ? Math.round((total / receita) * 100) : 0 }
-  })
+      .reduce((s, t) => s + t.valor, 0);
+    return {
+      forma,
+      total,
+      pct: receita > 0 ? Math.round((total / receita) * 100) : 0,
+    };
+  });
 
-  const ordenadas = [...transacoes].sort((a, b) => a.descricao.localeCompare(b.descricao))
+  const ordenadas = [...transacoes].sort((a, b) =>
+    a.descricao.localeCompare(b.descricao),
+  );
+
+  function nomeDoCliente(clienteId?: string) {
+    if (!clienteId) return null;
+    return clientes.find((c) => c.id === clienteId)?.nome || "Cliente";
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-8">
-        <h1 className="font-display text-3xl font-bold uppercase tracking-tight">Financeiro</h1>
+        <h1 className="font-display text-3xl font-bold uppercase tracking-tight">
+          Financeiro
+        </h1>
         <p className="mt-1 text-muted-foreground">
           Entradas e saídas do dia, com fechamento automático.
         </p>
@@ -79,7 +98,10 @@ export default function FinanceiroPage() {
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${f.pct}%` }} />
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${f.pct}%` }}
+                  />
                 </div>
               </div>
             ))}
@@ -105,11 +127,16 @@ export default function FinanceiroPage() {
                 <TableRow key={t.id}>
                   <TableCell>
                     <p className="font-medium">{t.descricao}</p>
-                    <p className="text-xs text-muted-foreground">{t.cliente ?? 'Despesa'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {nomeDoCliente(t.clienteId) ?? "Despesa"}
+                    </p>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {t.formaPagamento ? (
-                      <Badge variant="outline" className="border-border/60 text-muted-foreground">
+                      <Badge
+                        variant="outline"
+                        className="border-border/60 text-muted-foreground"
+                      >
                         {formaLabel[t.formaPagamento]}
                       </Badge>
                     ) : (
@@ -118,12 +145,12 @@ export default function FinanceiroPage() {
                   </TableCell>
                   <TableCell
                     className={
-                      t.tipo === 'receita'
-                        ? 'text-right font-medium text-primary'
-                        : 'text-right font-medium text-destructive'
+                      t.tipo === "receita"
+                        ? "text-right font-medium text-primary"
+                        : "text-right font-medium text-destructive"
                     }
                   >
-                    {t.tipo === 'receita' ? '+' : '−'}
+                    {t.tipo === "receita" ? "+" : "−"}
                     {formatarBRL(t.valor)}
                   </TableCell>
                 </TableRow>
@@ -133,5 +160,5 @@ export default function FinanceiroPage() {
         </Card>
       </div>
     </div>
-  )
+  );
 }

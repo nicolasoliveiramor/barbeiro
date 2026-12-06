@@ -1,151 +1,258 @@
 // Camada de dados da barbearia.
 // Estes dados são de demonstração (seed). Na próxima etapa serão substituídos
 // por consultas a um banco de dados real quando a integração estiver conectada.
+import { createClient } from "@supabase/supabase-js";
+import {
+  Servico,
+  Cliente,
+  Agendamento,
+  Transacao,
+  paraDataISO,
+  paraHoraLocal,
+} from "./utils-barbearia";
 
-export type Servico = {
-  id: string
-  nome: string
-  descricao: string
-  duracaoMin: number
-  preco: number
+export async function getServicos(): Promise<Servico[]> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  const { data: servicos, error } = await supabase
+    .from("servicos")
+    .select("*")
+    .eq("ativo", true)
+    .order("ordem_exibicao", { ascending: true });
+
+  if (error) {
+    console.error("❌ Erro buscar servicos:", error);
+    return [];
+  }
+
+  return servicos.map((s) => ({
+    id: s.id,
+    nome: s.nome,
+    descricao: s.descricao,
+    duracaoMin: s.duracao_minutos,
+    preco: s.preco,
+  }));
 }
 
-export type StatusAgendamento = 'confirmado' | 'pendente' | 'concluido' | 'cancelado'
+export async function getClientes(): Promise<Cliente[]> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
 
-export type Agendamento = {
-  id: string
-  cliente: string
-  servicoId: string
-  data: string // ISO date (yyyy-mm-dd)
-  hora: string // HH:mm
-  status: StatusAgendamento
+  const { data: clientes, error } = await supabase
+    .from("clientes")
+    .select("*")
+    .order("nome", { ascending: true });
+
+  if (error) {
+    console.error("❌ Erro buscar clientes:", error);
+    return [];
+  }
+
+  const { data: agendamentos } = await supabase
+    .from("agendamentos")
+    .select("cliente_id, data_hora, servico_id")
+    .order("data_hora", { ascending: false });
+
+  const { data: servicos } = await supabase.from("servicos").select("id, nome");
+
+  const nomeServicoPorId = new Map<string, string>();
+  for (const s of servicos ?? []) {
+    nomeServicoPorId.set(s.id, s.nome);
+  }
+
+  const ultimoServicoPorCliente = new Map<string, string>();
+  for (const a of agendamentos ?? []) {
+    if (!ultimoServicoPorCliente.has(a.cliente_id)) {
+      ultimoServicoPorCliente.set(
+        a.cliente_id,
+        nomeServicoPorId.get(a.servico_id) ?? "",
+      );
+    }
+  }
+
+  return clientes.map((c) => ({
+    id: c.id,
+    nome: c.nome,
+    telefone: c.telefone,
+    observacao: c.observacao,
+    totalVisitas: c.total_visitas,
+    totalGasto: c.total_gasto,
+    ultimoServico: ultimoServicoPorCliente.get(c.id),
+    criadoEm: paraDataISO(c.created_at),
+  }));
 }
 
-export type Cliente = {
-  id: string
-  nome: string
-  telefone: string
-  desde: string // yyyy-mm-dd
-  totalVisitas: number
-  totalGasto: number
-  ultimoServicoId: string
-  observacao?: string
+export async function getAgendamentos(): Promise<Agendamento[]> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  const { data: agendamentos, error } = await supabase
+    .from("agendamentos")
+    .select(
+      `*,
+      cliente:clientes(id, nome, telefone, observacao, total_visitas, total_gasto),
+      servico:servicos(id, nome, descricao, duracao_minutos, preco)
+    `,
+    )
+    .order("data_hora", { ascending: true });
+
+  if (error) {
+    console.error("❌ Erro buscar agendamentos:", error);
+    return [];
+  }
+
+  return agendamentos.map((a) => {
+    const dataStr = paraDataISO(a.data_hora);
+    const horaStr = paraHoraLocal(a.data_hora);
+
+    return {
+      id: a.id,
+      cliente: {
+        id: a.cliente.id,
+        nome: a.cliente.nome,
+        telefone: a.cliente.telefone,
+        observacao: a.cliente.observacao,
+        totalVisitas: a.cliente.total_visitas,
+        totalGasto: a.cliente.total_gasto,
+      },
+      servico: {
+        id: a.servico.id,
+        nome: a.servico.nome,
+        descricao: a.servico.descricao,
+        duracaoMin: a.servico.duracao_minutos,
+        preco: a.servico.preco,
+      },
+      data: dataStr,
+      hora: horaStr,
+      status: a.status,
+      valor: a.servico.preco,
+    };
+  });
 }
 
-export type Transacao = {
-  id: string
-  descricao: string
-  cliente?: string
-  tipo: 'receita' | 'despesa'
-  valor: number
-  data: string // yyyy-mm-dd
-  formaPagamento?: 'pix' | 'cartao' | 'dinheiro'
+export async function getTransacoes(): Promise<Transacao[]> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  const { data: transacoes, error } = await supabase
+    .from("transacoes")
+    .select("*")
+    .order("data_transacao", { ascending: true });
+
+  if (error) {
+    console.error("❌ Erro buscar transacoes:", error);
+    return [];
+  }
+
+  return transacoes.map((t) => ({
+    id: t.id,
+    descricao: t.descricao,
+    tipo: t.tipo,
+    valor: t.valor,
+    formaPagamento: t.forma_pagamento,
+    data: paraDataISO(t.data_transacao),
+    agendamentoId: t.agendamento_id,
+    clienteId: t.cliente_id,
+  }));
 }
 
-export const servicos: Servico[] = [
-  {
-    id: 'corte',
-    nome: 'Corte de Cabelo',
-    descricao: 'Corte na tesoura ou máquina, finalizado com styling.',
-    duracaoMin: 40,
-    preco: 45,
-  },
-  {
-    id: 'barba',
-    nome: 'Barba Terapia',
-    descricao: 'Toalha quente, navalha e hidratação da pele.',
-    duracaoMin: 30,
-    preco: 35,
-  },
-  {
-    id: 'combo',
-    nome: 'Corte + Barba',
-    descricao: 'O combo completo para renovar o visual.',
-    duracaoMin: 70,
-    preco: 70,
-  },
-  {
-    id: 'pezinho',
-    nome: 'Pezinho / Acabamento',
-    descricao: 'Retoque rápido do contorno entre os cortes.',
-    duracaoMin: 15,
-    preco: 20,
-  },
-  {
-    id: 'sobrancelha',
-    nome: 'Sobrancelha',
-    descricao: 'Design e alinhamento na navalha.',
-    duracaoMin: 15,
-    preco: 20,
-  },
-  {
-    id: 'platinado',
-    nome: 'Platinado / Coloração',
-    descricao: 'Descoloração e tonalização profissional.',
-    duracaoMin: 120,
-    preco: 160,
-  },
-]
+export async function getDashboardData() {
+  const [servicos, clientes, agendamentos, transacoes] = await Promise.all([
+    getServicos(),
+    getClientes(),
+    getAgendamentos(),
+    getTransacoes(),
+  ]);
 
-export const horariosDisponiveis = [
-  '09:00',
-  '09:40',
-  '10:20',
-  '11:00',
-  '13:00',
-  '13:40',
-  '14:20',
-  '15:00',
-  '15:40',
-  '16:20',
-  '17:00',
-  '17:40',
-]
-
-const hoje = new Date().toISOString().slice(0, 10)
-
-export const agendamentos: Agendamento[] = [
-  { id: 'a1', cliente: 'Rafael Menezes', servicoId: 'combo', data: hoje, hora: '09:00', status: 'concluido' },
-  { id: 'a2', cliente: 'Diego Prado', servicoId: 'corte', data: hoje, hora: '09:40', status: 'concluido' },
-  { id: 'a3', cliente: 'Lucas Oliveira', servicoId: 'barba', data: hoje, hora: '10:20', status: 'confirmado' },
-  { id: 'a4', cliente: 'Bruno Farias', servicoId: 'corte', data: hoje, hora: '11:00', status: 'confirmado' },
-  { id: 'a5', cliente: 'Anderson Lima', servicoId: 'combo', data: hoje, hora: '13:00', status: 'confirmado' },
-  { id: 'a6', cliente: 'Marcelo Souza', servicoId: 'pezinho', data: hoje, hora: '13:40', status: 'pendente' },
-  { id: 'a7', cliente: 'Thiago Rocha', servicoId: 'platinado', data: hoje, hora: '14:20', status: 'confirmado' },
-  { id: 'a8', cliente: 'Gustavo Alves', servicoId: 'corte', data: hoje, hora: '17:00', status: 'pendente' },
-]
-
-export const clientes: Cliente[] = [
-  { id: 'c1', nome: 'Rafael Menezes', telefone: '(11) 98812-3345', desde: '2023-02-10', totalVisitas: 28, totalGasto: 1820, ultimoServicoId: 'combo', observacao: 'Prefere degradê baixo.' },
-  { id: 'c2', nome: 'Diego Prado', telefone: '(11) 99123-8890', desde: '2023-06-04', totalVisitas: 19, totalGasto: 940, ultimoServicoId: 'corte' },
-  { id: 'c3', nome: 'Lucas Oliveira', telefone: '(11) 97744-1120', desde: '2024-01-18', totalVisitas: 12, totalGasto: 540, ultimoServicoId: 'barba', observacao: 'Alérgico a produtos com álcool.' },
-  { id: 'c4', nome: 'Bruno Farias', telefone: '(11) 98800-4521', desde: '2024-03-22', totalVisitas: 9, totalGasto: 405, ultimoServicoId: 'corte' },
-  { id: 'c5', nome: 'Anderson Lima', telefone: '(11) 99655-7710', desde: '2022-11-30', totalVisitas: 41, totalGasto: 2870, ultimoServicoId: 'combo', observacao: 'Cliente fiel, sempre às sextas.' },
-  { id: 'c6', nome: 'Thiago Rocha', telefone: '(11) 98432-0091', desde: '2024-08-09', totalVisitas: 5, totalGasto: 620, ultimoServicoId: 'platinado' },
-  { id: 'c7', nome: 'Marcelo Souza', telefone: '(11) 97123-4455', desde: '2024-05-14', totalVisitas: 7, totalGasto: 210, ultimoServicoId: 'pezinho' },
-  { id: 'c8', nome: 'Gustavo Alves', telefone: '(11) 98999-1234', desde: '2024-09-01', totalVisitas: 3, totalGasto: 135, ultimoServicoId: 'corte' },
-]
-
-export const transacoes: Transacao[] = [
-  { id: 't1', descricao: 'Corte + Barba', cliente: 'Rafael Menezes', tipo: 'receita', valor: 70, data: hoje, formaPagamento: 'pix' },
-  { id: 't2', descricao: 'Corte de Cabelo', cliente: 'Diego Prado', tipo: 'receita', valor: 45, data: hoje, formaPagamento: 'cartao' },
-  { id: 't3', descricao: 'Compra de lâminas e produtos', tipo: 'despesa', valor: 90, data: hoje },
-  { id: 't4', descricao: 'Barba Terapia', cliente: 'Lucas Oliveira', tipo: 'receita', valor: 35, data: hoje, formaPagamento: 'dinheiro' },
-  { id: 't5', descricao: 'Platinado', cliente: 'Thiago Rocha', tipo: 'receita', valor: 160, data: hoje, formaPagamento: 'cartao' },
-  { id: 't6', descricao: 'Corte de Cabelo', cliente: 'Bruno Farias', tipo: 'receita', valor: 45, data: hoje, formaPagamento: 'pix' },
-  { id: 't7', descricao: 'Rateio diário de contas fixas', tipo: 'despesa', valor: 60, data: hoje },
-]
-
-export function servicoPorId(id: string): Servico | undefined {
-  return servicos.find((s) => s.id === id)
+  return {
+    servicos,
+    clientes,
+    agendamentos,
+    transacoes,
+  };
 }
 
-export function formatarBRL(valor: number): string {
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+export async function getHorariosOcupados(data: string): Promise<string[]> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  // ⏰ Filtra o dia inteiro no fuso da barbearia (UTC-3)
+  const inicio = `${data}T00:00:00-03:00`;
+  const fim = `${data}T23:59:59-03:00`;
+
+  const { data: agendamentos, error } = await supabase
+    .from("agendamentos")
+    .select("data_hora")
+    .gte("data_hora", inicio)
+    .lte("data_hora", fim)
+    .neq("status", "cancelado");
+
+  if (error) {
+    console.error("❌ Erro buscar horários ocupados:", error);
+    return [];
+  }
+
+  // 🔁 Set remove duplicados (caso existam dois no mesmo horário)
+  const horas = agendamentos.map((a) => paraHoraLocal(a.data_hora));
+
+  return [...new Set(horas)];
 }
 
-export function resumoFinanceiro() {
-  const receita = transacoes.filter((t) => t.tipo === 'receita').reduce((s, t) => s + t.valor, 0)
-  const despesa = transacoes.filter((t) => t.tipo === 'despesa').reduce((s, t) => s + t.valor, 0)
-  return { receita, despesa, lucro: receita - despesa }
+export async function existeConflitoDeHorario(
+  data: string,
+  hora: string,
+  duracaoMin: number,
+): Promise<boolean> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  const inicioDoDia = `${data}T00:00:00-03:00`;
+  const fimDoDia = `${data}T23:59:59-03:00`;
+
+  const { data: agendamentos, error } = await supabase
+    .from("agendamentos")
+    .select("data_hora, servico_id")
+    .gte("data_hora", inicioDoDia)
+    .lte("data_hora", fimDoDia)
+    .neq("status", "cancelado");
+
+  if (error) {
+    console.error("❌ Erro ao verificar conflitos:", error);
+    // 🛡️ Em dúvida, é mais seguro BLOQUEAR do que deixar passar
+    return true;
+  }
+
+  const { data: servicos } = await supabase
+    .from("servicos")
+    .select("id, duracao_minutos");
+
+  const duracaoPorServico = new Map<string, number>();
+  for (const s of servicos ?? []) {
+    duracaoPorServico.set(s.id, s.duracao_minutos);
+  }
+
+  const inicioNovo = new Date(`${data}T${hora}:00-03:00`).getTime();
+  const fimNovo = inicioNovo + duracaoMin * 60 * 1000;
+
+  return (agendamentos ?? []).some((a) => {
+    const duracao = duracaoPorServico.get(a.servico_id) ?? 0;
+    const inicioExistente = new Date(a.data_hora).getTime();
+    const fimExistente = inicioExistente + duracao * 60 * 1000;
+
+    // 🎯 Sobreposição de intervalos: [novo] x [existente]
+    return inicioNovo < fimExistente && inicioExistente < fimNovo;
+  });
 }

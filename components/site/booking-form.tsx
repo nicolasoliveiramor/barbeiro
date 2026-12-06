@@ -1,43 +1,120 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { CircleCheckBig, Clock } from 'lucide-react'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { cn } from '@/lib/utils'
-import { servicos, horariosDisponiveis, formatarBRL, servicoPorId } from '@/lib/barbearia'
+import { useState, useEffect, useTransition } from "react";
+import { CircleCheckBig, Clock } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import {
+  horariosDisponiveis,
+  formatarBRL,
+  paraDataISO,
+  diaDeFuncionamento,
+  horarioJaPassou,
+  servicoTerminaNoExpediente,
+  type Servico,
+} from "@/lib/utils-barbearia";
+import {
+  criarAgendamento,
+  buscarHorariosOcupados,
+  type CriarAgendamentoInput,
+} from "@/lib/actions";
 
-function hojeISO() {
-  return new Date().toISOString().slice(0, 10)
+interface BookingFormProps {
+  servicos: Servico[];
 }
 
-export function BookingForm() {
-  const [servicoId, setServicoId] = useState<string>('')
-  const [data, setData] = useState<string>(hojeISO())
-  const [hora, setHora] = useState<string>('')
-  const [nome, setNome] = useState('')
-  const [telefone, setTelefone] = useState('')
-  const [enviado, setEnviado] = useState(false)
+function hojeISO() {
+  return paraDataISO(new Date());
+}
 
-  const servicoSelecionado = servicoPorId(servicoId)
-  const formValido = servicoId && data && hora && nome.trim() && telefone.trim()
+export function BookingForm({ servicos }: BookingFormProps) {
+  const [servicoId, setServicoId] = useState<string>("");
+  const [data, setData] = useState<string>(hojeISO());
+  const [hora, setHora] = useState<string>("");
+  const [nome, setNome] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [enviado, setEnviado] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [erroAgendamento, setErroAgendamento] = useState("");
+  const [horariosOcupados, setHorariosOcupados] = useState<string[]>([]);
+  const [carregandoHorarios, setCarregandoHorarios] = useState(false);
+
+  const servicoSelecionado = servicos.find((s) => s.id === servicoId) || null;
+  const formValido =
+    servicoId && data && hora && nome.trim() && telefone.trim();
+
+  // 🔄 Sempre que a DATA muda, pergunta ao servidor quais horas estão ocupadas
+  useEffect(() => {
+    let ignorarResposta = false;
+
+    async function carregarHorariosOcupados() {
+      setCarregandoHorarios(true);
+      const ocupados = await buscarHorariosOcupados(data);
+
+      // 🛡️ Se o usuário trocou de data de novo, essa resposta já era
+      if (ignorarResposta) return;
+
+      setHorariosOcupados(ocupados);
+
+      if (!enviado) {
+        setHora((horaAtual) => (ocupados.includes(horaAtual) ? "" : horaAtual));
+      }
+
+      setCarregandoHorarios(false);
+    }
+
+    carregarHorariosOcupados();
+
+    return () => {
+      ignorarResposta = true;
+    };
+  }, [data, enviado]);
+
+  function handleFinalizarAgendamento() {
+    setErroAgendamento("");
+
+    const dados: CriarAgendamentoInput = {
+      nomeCliente: nome,
+      telefoneCliente: telefone,
+      servicoId,
+      data,
+      hora,
+    };
+
+    startTransition(async () => {
+      const resultado = await criarAgendamento(dados);
+
+      if (!resultado.sucesso) {
+        setErroAgendamento(resultado.erro || "Erro ao agendar horário");
+        return;
+      }
+
+      setEnviado(true);
+      toast.success(
+        "Horário reservado! Enviaremos a confirmação por WhatsApp.",
+      );
+    });
+  }
 
   function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+    e.preventDefault();
     if (!formValido) {
-      toast.error('Preencha todos os campos para confirmar.')
-      return
+      toast.error("Preencha todos os campos para confirmar.");
+      return;
     }
-    setEnviado(true)
-    toast.success('Horário reservado! Enviaremos a confirmação por WhatsApp.')
+    handleFinalizarAgendamento();
   }
 
   if (enviado && servicoSelecionado) {
     return (
-      <section id="agendar" className="border-t border-border/60 py-20 sm:py-24">
+      <section
+        id="agendar"
+        className="border-t border-border/60 py-20 sm:py-24"
+      >
         <div className="mx-auto max-w-xl px-4 sm:px-6">
           <Card className="flex flex-col items-center gap-4 border-primary/40 bg-card p-8 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -47,12 +124,15 @@ export function BookingForm() {
               Horário reservado!
             </h2>
             <p className="text-muted-foreground text-pretty">
-              {nome.split(' ')[0]}, seu horário de{' '}
-              <span className="text-foreground">{servicoSelecionado.nome}</span> está
-              marcado para{' '}
+              {nome.split(" ")[0]}, seu horário de
               <span className="text-foreground">
-                {new Date(data + 'T00:00:00').toLocaleDateString('pt-BR')}
-              </span>{' '}
+                {" "}
+                {servicoSelecionado.nome}{" "}
+              </span>
+              está marcado para{" "}
+              <span className="text-foreground">
+                {new Date(data + "T00:00:00").toLocaleDateString("pt-BR")}
+              </span>{" "}
               às <span className="text-foreground">{hora}</span>.
             </p>
             <p className="text-sm text-muted-foreground">
@@ -61,11 +141,11 @@ export function BookingForm() {
             <Button
               variant="outline"
               onClick={() => {
-                setEnviado(false)
-                setServicoId('')
-                setHora('')
-                setNome('')
-                setTelefone('')
+                setEnviado(false);
+                setServicoId("");
+                setHora("");
+                setNome("");
+                setTelefone("");
               }}
             >
               Fazer outro agendamento
@@ -73,7 +153,7 @@ export function BookingForm() {
           </Card>
         </div>
       </section>
-    )
+    );
   }
 
   return (
@@ -94,7 +174,9 @@ export function BookingForm() {
         <Card className="border-border/60 bg-card p-6 sm:p-8">
           <form onSubmit={handleSubmit} className="flex flex-col gap-8">
             <fieldset className="flex flex-col gap-3">
-              <legend className="mb-1 text-sm font-medium">1. Escolha o serviço</legend>
+              <legend className="mb-1 text-sm font-medium">
+                1. Escolha o serviço
+              </legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 {servicos.map((servico) => (
                   <button
@@ -102,14 +184,16 @@ export function BookingForm() {
                     type="button"
                     onClick={() => setServicoId(servico.id)}
                     className={cn(
-                      'flex items-center justify-between rounded-lg border p-4 text-left transition-colors',
+                      "flex items-center justify-between rounded-lg border p-4 text-left transition-colors",
                       servicoId === servico.id
-                        ? 'border-primary bg-primary/10'
-                        : 'border-border/60 hover:border-primary/40',
+                        ? "border-primary bg-primary/10"
+                        : "border-border/60 hover:border-primary/40",
                     )}
                   >
                     <span>
-                      <span className="block text-sm font-medium">{servico.nome}</span>
+                      <span className="block text-sm font-medium">
+                        {servico.nome}
+                      </span>
                       <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" /> {servico.duracaoMin} min
                       </span>
@@ -123,7 +207,9 @@ export function BookingForm() {
             </fieldset>
 
             <fieldset className="flex flex-col gap-3">
-              <legend className="mb-1 text-sm font-medium">2. Escolha o dia e horário</legend>
+              <legend className="mb-1 text-sm font-medium">
+                2. Escolha o dia e horário
+              </legend>
               <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="data">Data</Label>
@@ -138,28 +224,56 @@ export function BookingForm() {
                 <div className="flex flex-col gap-1.5">
                   <Label>Horário</Label>
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {horariosDisponiveis.map((h) => (
-                      <button
-                        key={h}
-                        type="button"
-                        onClick={() => setHora(h)}
-                        className={cn(
-                          'rounded-md border py-2 text-sm transition-colors',
-                          hora === h
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border/60 hover:border-primary/40',
-                        )}
-                      >
-                        {h}
-                      </button>
-                    ))}
+                    {horariosDisponiveis.map((h) => {
+                      const indisponivel =
+                        horariosOcupados.includes(h) ||
+                        carregandoHorarios ||
+                        !diaDeFuncionamento(data) ||
+                        horarioJaPassou(data, h) ||
+                        (servicoSelecionado !== null &&
+                          !servicoTerminaNoExpediente(
+                            h,
+                            servicoSelecionado.duracaoMin,
+                          ));
+
+                      return (
+                        <button
+                          key={h}
+                          type="button"
+                          disabled={indisponivel}
+                          onClick={() => setHora(h)}
+                          className={cn(
+                            "rounded-md border py-2 text-sm transition-colors",
+                            indisponivel
+                              ? "cursor-not-allowed border-border/40 text-muted-foreground/50 line-through"
+                              : hora === h
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/60 hover:border-primary/40",
+                          )}
+                        >
+                          {h}
+                        </button>
+                      );
+                    })}
                   </div>
+                  {!diaDeFuncionamento(data) && (
+                    <p className="text-xs text-destructive">
+                      Não atendemos domingos e segundas. Escolha outro dia.
+                    </p>
+                  )}
+                  {carregandoHorarios && (
+                    <p className="text-xs text-muted-foreground">
+                      Verificando horários...
+                    </p>
+                  )}
                 </div>
               </div>
             </fieldset>
 
             <fieldset className="flex flex-col gap-3">
-              <legend className="mb-1 text-sm font-medium">3. Seus dados</legend>
+              <legend className="mb-1 text-sm font-medium">
+                3. Seus dados
+              </legend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="nome">Nome completo</Label>
@@ -186,22 +300,34 @@ export function BookingForm() {
               <p className="text-sm text-muted-foreground">
                 {servicoSelecionado ? (
                   <>
-                    Total:{' '}
+                    Total:
                     <span className="font-display text-lg font-semibold text-foreground">
                       {formatarBRL(servicoSelecionado.preco)}
                     </span>
                   </>
                 ) : (
-                  'Selecione um serviço para ver o valor.'
+                  "Selecione um serviço para ver o valor."
                 )}
               </p>
-              <Button type="submit" size="lg" disabled={!formValido} className="w-full sm:w-auto">
-                Confirmar agendamento
+              <Button
+                type="submit"
+                size="lg"
+                disabled={!formValido || isPending}
+                className="w-full sm:w-auto"
+              >
+                {isPending
+                  ? "Confirmando agendamento..."
+                  : "Confirmar agendamento"}
               </Button>
             </div>
+            {erroAgendamento && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                {erroAgendamento}
+              </div>
+            )}
           </form>
         </Card>
       </div>
     </section>
-  )
+  );
 }
