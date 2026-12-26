@@ -1,7 +1,5 @@
-import { Wallet, ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { StatCard } from "@/components/dashboard/stat-card";
 import {
   Table,
   TableBody,
@@ -10,8 +8,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { StatCard } from "@/components/dashboard/stat-card";
+import { LancarDespesa } from "@/components/dashboard/lancar-despesa";
 import { getTransacoes, getClientes } from "@/lib/barbearia";
 import { resumoFinanceiro, formatarBRL } from "@/lib/utils-barbearia";
+import { RemoverDespesa } from "@/components/dashboard/remover-despesa";
+import { Wallet, ArrowUpRight, ArrowDownRight } from "lucide-react";
 
 const formaLabel: Record<string, string> = {
   pix: "Pix",
@@ -39,9 +41,7 @@ export default async function FinanceiroPage() {
     };
   });
 
-  const ordenadas = [...transacoes].sort((a, b) =>
-    a.descricao.localeCompare(b.descricao),
-  );
+  const ordenadas = transacoes;
 
   function nomeDoCliente(clienteId?: string) {
     if (!clienteId) return null;
@@ -84,29 +84,33 @@ export default async function FinanceiroPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Card className="border-border/60 bg-card p-6 lg:col-span-2">
-          <h2 className="mb-5 font-display text-lg font-semibold uppercase tracking-wide">
-            Formas de pagamento
-          </h2>
-          <div className="flex flex-col gap-5">
-            {porForma.map((f) => (
-              <div key={f.forma} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium">{formaLabel[f.forma]}</span>
-                  <span className="text-muted-foreground">
-                    {formatarBRL(f.total)} · {f.pct}%
-                  </span>
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <Card className="border-border/60 bg-card p-6 lg:col-span-2">
+            <h2 className="mb-5 font-display text-lg font-semibold uppercase tracking-wide">
+              Formas de pagamento
+            </h2>
+            <div className="flex flex-col gap-5">
+              {porForma.map((f) => (
+                <div key={f.forma} className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-medium">{formaLabel[f.forma]}</span>
+                    <span className="text-muted-foreground">
+                      {formatarBRL(f.total)} · {f.pct}%
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${f.pct}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${f.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+
+          <LancarDespesa />
+        </div>
 
         <Card className="border-border/60 bg-card p-0 lg:col-span-3">
           <div className="border-b border-border/60 px-6 py-4">
@@ -120,6 +124,7 @@ export default async function FinanceiroPage() {
                 <TableHead>Descrição</TableHead>
                 <TableHead className="hidden sm:table-cell">Forma</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -152,6 +157,11 @@ export default async function FinanceiroPage() {
                   >
                     {t.tipo === "receita" ? "+" : "−"}
                     {formatarBRL(t.valor)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {t.tipo === "despesa" && !t.agendamentoId && (
+                      <RemoverDespesa id={t.id} />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

@@ -11,6 +11,7 @@ import {
   Scissors,
   LogOut,
   Menu,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +28,7 @@ const links = [
   { href: "/dashboard/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/dashboard/clientes", label: "Clientes", icon: Users },
   { href: "/dashboard/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/dashboard/servicos", label: "Serviços", icon: Tag },
 ];
 
 function Brand() {

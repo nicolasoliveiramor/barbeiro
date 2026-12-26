@@ -35,6 +35,14 @@ export interface CriarDespesaInput {
   formaPagamento?: FormaPagamento;
 }
 
+export interface AtualizarServicoInput {
+  id: string;
+  nome: string;
+  preco: number;
+  duracaoMinutos: number;
+  custo: number;
+}
+
 export async function criarAgendamento(
   input: CriarAgendamentoInput,
 ): Promise<{ sucesso: boolean; erro?: string; agendamentoId?: string }> {
@@ -348,6 +356,129 @@ export async function criarDespesa(
     return {
       sucesso: false,
       erro: err.message || "Erro inesperado ao lançar despesa.",
+    };
+  }
+}
+
+export async function atualizarServico(
+  input: AtualizarServicoInput,
+): Promise<{ sucesso: boolean; erro?: string }> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  try {
+    // 🛡️ Validações (a lição daquela revisão lá atrás!)
+
+    if (!input.id) {
+      return {
+        sucesso: false,
+        erro: "Serviço inválido.",
+      };
+    }
+    if (!input.nome.trim()) {
+      return {
+        sucesso: false,
+        erro: "Informe o nome do serviço.",
+      };
+    }
+    if (!Number.isFinite(input.preco) || input.preco < 0) {
+      return {
+        sucesso: false,
+        erro: "Preço inválido.",
+      };
+    }
+    if (!Number.isInteger(input.duracaoMinutos) || input.duracaoMinutos <= 0) {
+      return {
+        sucesso: false,
+        erro: "Duração inválida.",
+      };
+    }
+    if (!Number.isFinite(input.custo) || input.custo < 0) {
+      return {
+        sucesso: false,
+        erro: "Custo inválido.",
+      };
+    }
+
+    const { error } = await supabase
+      .from("servicos")
+      .update({
+        nome: input.nome.trim(),
+        preco: input.preco,
+        duracao_minutos: input.duracaoMinutos,
+        custo: input.custo,
+      })
+      .eq("id", input.id);
+
+    if (error) {
+      throw new Error("Erro ao atualizar serviço.");
+    }
+
+    revalidatePath("/dashboard/servicos");
+    revalidatePath("/dashboard");
+    revalidatePath("/");
+
+    return { sucesso: true };
+  } catch (err: any) {
+    console.error("❌ Erro ao atualizar serviço:", err);
+    return {
+      sucesso: false,
+      erro: err.message || "Erro inesperado ao atualizar serviço.",
+    };
+  }
+}
+
+export async function removerDespesa(
+  id: string,
+): Promise<{ sucesso: boolean; erro?: string }> {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+
+  try {
+    if (!id) {
+      return {
+        sucesso: false,
+        erro: "Despesa inválida.",
+      };
+    }
+
+    // 🛡️ Regra: só despesa MANUAL (sem agendamento) pode sair
+    const { data: transacao, error: erroBusca } = await supabase
+      .from("transacoes")
+      .select("id, tipo, agendamento_id")
+      .eq("id", id)
+      .single();
+
+    if (erroBusca || !transacao) {
+      throw new Error("Erro ao buscar despesa.");
+    }
+
+    if (transacao.tipo !== "despesa" || transacao.agendamento_id !== null) {
+      return {
+        sucesso: false,
+        erro: "Só é possível remover despesas lançadas manualmente.",
+      };
+    }
+
+    const { error } = await supabase.from("transacoes").delete().eq("id", id);
+
+    if (error) {
+      throw new Error("Erro ao remover despesa.");
+    }
+
+    revalidatePath("/dashboard/financeiro");
+    revalidatePath("/dashboard");
+
+    return { sucesso: true };
+  } catch (err: any) {
+    console.error("❌ Erro ao remover despesa:", err);
+    return {
+      sucesso: false,
+      erro: err.message || "Erro inesperado ao remover despesa.",
     };
   }
 }

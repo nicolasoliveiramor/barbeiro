@@ -34,6 +34,7 @@ export async function getServicos(): Promise<Servico[]> {
     descricao: s.descricao,
     duracaoMin: s.duracao_minutos,
     preco: s.preco,
+    custo: s.custo,
   }));
 }
 
@@ -98,7 +99,7 @@ export async function getAgendamentos(): Promise<Agendamento[]> {
     .select(
       `*,
       cliente:clientes(id, nome, telefone, observacao, total_visitas, total_gasto),
-      servico:servicos(id, nome, descricao, duracao_minutos, preco)
+      servico:servicos(id, nome, descricao, duracao_minutos, preco, custo)
     `,
     )
     .order("data_hora", { ascending: true });
@@ -128,6 +129,7 @@ export async function getAgendamentos(): Promise<Agendamento[]> {
         descricao: a.servico.descricao,
         duracaoMin: a.servico.duracao_minutos,
         preco: a.servico.preco,
+        custo: a.servico.custo,
       },
       data: dataStr,
       hora: horaStr,
@@ -146,7 +148,7 @@ export async function getTransacoes(): Promise<Transacao[]> {
   const { data: transacoes, error } = await supabase
     .from("transacoes")
     .select("*")
-    .order("data_transacao", { ascending: true });
+    .order("data_transacao", { ascending: false });
 
   if (error) {
     console.error("❌ Erro buscar transacoes:", error);

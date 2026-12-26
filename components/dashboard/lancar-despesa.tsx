@@ -71,7 +71,7 @@ export function LancarDespesa() {
             id="descricao-despesa"
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
-            placeholder="Ex: Aluguel, lâminas, conta de luz..."
+            placeholder="Ex: Aluguel, conta de luz..."
             disabled={isPending}
           />
         </div>

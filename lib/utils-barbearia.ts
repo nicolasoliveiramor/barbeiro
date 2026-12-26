@@ -7,6 +7,7 @@ export type Servico = {
   descricao: string | null;
   duracaoMin: number;
   preco: number;
+  custo: number;
 };
 
 export type Cliente = {
